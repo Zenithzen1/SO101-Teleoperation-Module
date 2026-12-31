@@ -1,0 +1,35 @@
+\section{T1. Phase 1: joint and Cartesian targets in the twin}
+\textbf{Command:} \texttt{python scripts/01\_drive\_twin.py --headless --cartesian}\\
+\textbf{Checks:} 18 joint poses within 0.02 rad, settled within 1 s; 5 IK points reached in the twin within 5 mm.\\
+\textbf{Outcome:} exit code 0, 0.9 s.
+\lstinputlisting[style=out]{test_out/T1.txt}
+
+\section{T2. Self-test: synthetic hands through every stage}
+\textbf{Command:} \texttt{python scripts/00\_selftest.py}\\
+\textbf{Checks:} 15 checks against known ground truth (features, depth-spike gate, mapping directions, full pipeline).\\
+\textbf{Outcome:} exit code 0, 2.1 s.
+\lstinputlisting[style=out]{test_out/T2.txt}
+
+\section{T3. Real-arm driver against a simulated servo bus}
+\textbf{Command:} \texttt{python report/tests/fakebus\_real\_arm.py}\\
+\textbf{Checks:} Conversion, encoder wrap, signs, limits and safe torque enable, without hardware.\\
+\textbf{Outcome:} exit code 0, 0.2 s.
+\lstinputlisting[style=out]{test_out/T3.txt}
+
+\section{T4. Synthetic demo hand log}
+\textbf{Command:} \texttt{python scripts/03\_record\_hand.py --synthetic}\\
+\textbf{Checks:} Writes the 12 s replay log used by T5.\\
+\textbf{Outcome:} exit code 0, 1.1 s.
+\lstinputlisting[style=out]{test_out/T4.txt}
+
+\section{T5. Teleop program on the replay (headless, auto-engage)}
+\textbf{Command:} \texttt{python scripts/04\_teleop.py --replay logs/synthetic\_demo.npz --auto-engage --headless --no-window}\\
+\textbf{Checks:} The full 12 s log at 100 Hz, every hand frame used while engaged.\\
+\textbf{Outcome:} exit code 0, 13.6 s.
+\lstinputlisting[style=out]{test_out/T5.txt}
+
+\section{T6. Live webcam tracker smoke test}
+\textbf{Command:} \texttt{python scripts/02\_test\_tracker.py --no-window --seconds 6}\\
+\textbf{Checks:} Camera and MediaPipe run without errors (a hand may or may not be in view).\\
+\textbf{Outcome:} exit code 0, 10.2 s.
+\lstinputlisting[style=out]{test_out/T6.txt}

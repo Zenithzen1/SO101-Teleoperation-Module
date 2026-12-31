@@ -1,0 +1,645 @@
+{
+ "workspace": {
+  "samples": 6000,
+  "collision_free_frac": 0.6725,
+  "min": [
+   -0.337,
+   -0.431,
+   0.007
+  ],
+  "max": [
+   0.477,
+   0.434,
+   0.526
+  ]
+ },
+ "phase1": [
+  {
+   "pose": "home",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0004402692417926346,
+   "settle": 0.0,
+   "pass": true
+  },
+  {
+   "pose": "shoulder_pan +",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0004402692406726416,
+   "settle": 0.442,
+   "pass": true
+  },
+  {
+   "pose": "shoulder_pan -",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00044026924168383275,
+   "settle": 0.72,
+   "pass": true
+  },
+  {
+   "pose": "shoulder_lift + (20%)",
+   "final_err": [
+    0.0,
+    0.00026,
+    0.00035,
+    6e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00035473891239234945,
+   "settle": 0.448,
+   "pass": true
+  },
+  {
+   "pose": "shoulder_lift -",
+   "final_err": [
+    0.0,
+    1e-05,
+    0.00039,
+    0.00012,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00039114057946765257,
+   "settle": 0.382,
+   "pass": true
+  },
+  {
+   "pose": "elbow_flex + (60%)",
+   "final_err": [
+    0.0,
+    0.0001,
+    0.00039,
+    7e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0003887966159517031,
+   "settle": 0.25,
+   "pass": true
+  },
+  {
+   "pose": "elbow_flex -",
+   "final_err": [
+    0.0,
+    0.00049,
+    0.0002,
+    1e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.000493602735914811,
+   "settle": 0.7000000000000001,
+   "pass": true
+  },
+  {
+   "pose": "wrist_flex +",
+   "final_err": [
+    0.0,
+    6e-05,
+    0.00036,
+    2e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00035732151677381196,
+   "settle": 0.56,
+   "pass": true
+  },
+  {
+   "pose": "wrist_flex -",
+   "final_err": [
+    0.0,
+    8e-05,
+    0.00038,
+    4e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.000375313869498628,
+   "settle": 0.6,
+   "pass": true
+  },
+  {
+   "pose": "wrist_roll +",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0004383863012045186,
+   "settle": 0.52,
+   "pass": true
+  },
+  {
+   "pose": "wrist_roll -",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00043848611731212017,
+   "settle": 0.916,
+   "pass": true
+  },
+  {
+   "pose": "gripper +",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0004396505581920618,
+   "settle": 0.506,
+   "pass": true
+  },
+  {
+   "pose": "gripper -",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0004400168200640042,
+   "settle": 0.38,
+   "pass": true
+  },
+  {
+   "pose": "zero (stretched)",
+   "final_err": [
+    0.0,
+    0.00054,
+    0.00045,
+    0.00012,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.000539787733665681,
+   "settle": 0.334,
+   "pass": true
+  },
+  {
+   "pose": "reach left low",
+   "final_err": [
+    0.0,
+    0.00041,
+    0.00033,
+    2e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.000411810266146092,
+   "settle": 0.356,
+   "pass": true
+  },
+  {
+   "pose": "reach right high",
+   "final_err": [
+    0.0,
+    7e-05,
+    0.00028,
+    5e-05,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.0002770344877641162,
+   "settle": 0.47400000000000003,
+   "pass": true
+  },
+  {
+   "pose": "tucked",
+   "final_err": [
+    0.0,
+    4e-05,
+    0.00043,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00043435212261311307,
+   "settle": 0.37,
+   "pass": true
+  },
+  {
+   "pose": "home",
+   "final_err": [
+    0.0,
+    0.00015,
+    0.00044,
+    0.0001,
+    0.0,
+    0.0
+   ],
+   "max_err": 0.00044026924217877017,
+   "settle": 0.232,
+   "pass": true
+  }
+ ],
+ "ik": [
+  {
+   "point": "front",
+   "target": [
+    0.28,
+    0.0,
+    0.12
+   ],
+   "pos_err_mm": 0.07471276443439594,
+   "iters": 3,
+   "pitch_err_deg": 0.0010131128371597296,
+   "pitch_dropped": false
+  },
+  {
+   "point": "left",
+   "target": [
+    0.22,
+    0.18,
+    0.1
+   ],
+   "pos_err_mm": 0.06298703984442415,
+   "iters": 7,
+   "pitch_err_deg": 0.0008936456404574887,
+   "pitch_dropped": false
+  },
+  {
+   "point": "right",
+   "target": [
+    0.22,
+    -0.18,
+    0.1
+   ],
+   "pos_err_mm": 0.06292106326796328,
+   "iters": 7,
+   "pitch_err_deg": 0.0008924753934782115,
+   "pitch_dropped": false
+  },
+  {
+   "point": "high",
+   "target": [
+    0.2,
+    0.0,
+    0.3
+   ],
+   "pos_err_mm": 1.2463290676500269e-13,
+   "iters": 30,
+   "pitch_err_deg": 11.089937642017407,
+   "pitch_dropped": false
+  },
+  {
+   "point": "low far",
+   "target": [
+    0.35,
+    0.0,
+    0.04
+   ],
+   "pos_err_mm": 0.010004740089965566,
+   "iters": 10,
+   "pitch_err_deg": 0.0005561888765120743,
+   "pitch_dropped": false
+  }
+ ],
+ "ik_warm_ms": 0.23817899986170232,
+ "pnp": {
+  "0.35": {
+   "noise_px": [
+    0,
+    0.5,
+    1,
+    2,
+    3
+   ],
+   "mean_mm": [
+    0.0,
+    0.59,
+    1.02,
+    2.08,
+    2.96
+   ],
+   "p95_mm": [
+    0.0,
+    1.48,
+    2.31,
+    4.83,
+    6.76
+   ]
+  },
+  "0.5": {
+   "noise_px": [
+    0,
+    0.5,
+    1,
+    2,
+    3
+   ],
+   "mean_mm": [
+    0.0,
+    1.23,
+    2.22,
+    4.66,
+    5.92
+   ],
+   "p95_mm": [
+    0.0,
+    3.32,
+    5.13,
+    10.12,
+    14.98
+   ]
+  },
+  "0.7": {
+   "noise_px": [
+    0,
+    0.5,
+    1,
+    2,
+    3
+   ],
+   "mean_mm": [
+    0.0,
+    2.12,
+    4.58,
+    8.89,
+    13.21
+   ],
+   "p95_mm": [
+    0.0,
+    4.62,
+    10.86,
+    23.77,
+    30.63
+   ]
+  }
+ },
+ "one_euro": {
+  "raw_jitter_mm": 2.9914849203491602,
+  "oe_jitter_mm": 0.8463310699864512,
+  "ema_jitter_mm": 0.5323625395319608,
+  "oe_move_err_mm": 17.764517335867495,
+  "ema_move_err_mm": 40.779479327906856
+ },
+ "rate_limit_dev_mm": {
+  "synchronised": 0.7210357943799459,
+  "independent": 54.156209223592
+ },
+ "pipeline": {
+  "final": {
+   "total_mean_mm": 9.653008717125193,
+   "total_p95_mm": 11.105531279669698,
+   "total_max_mm": 11.970405125038612,
+   "filter_lag_p95_mm": 10.51154728148814,
+   "rate_limit_p95_mm": 2.254179646279964,
+   "servo_p95_mm": 2.810655153142023
+  },
+  "before": {
+   "total_mean_mm": 19.21531004429264,
+   "total_p95_mm": 101.88716345968186,
+   "total_max_mm": 152.25206426154773,
+   "filter_lag_p95_mm": 10.543132660193647,
+   "rate_limit_p95_mm": 100.29957583177415,
+   "servo_p95_mm": 4.2497051462768445
+  }
+ },
+ "live_sessions": [
+  {
+   "file": "teleop_20261122_212704.npz",
+   "duration_s": 78.94934559997637,
+   "engaged_s": 50.18429628311169,
+   "segments": 1,
+   "x_clamped_frac": 0.7454321494559639,
+   "at_limit_frac": {
+    "shoulder_pan": 0.0,
+    "shoulder_lift": 0.539,
+    "elbow_flex": 0.0,
+    "wrist_flex": 0.633,
+    "wrist_roll": 0.0,
+    "gripper": 0.0
+   },
+   "jitter_mm": [
+    2.4529714757560517,
+    2.509627439032768,
+    1.9580561363517672
+   ],
+   "track_p95_rad": [
+    0.0092,
+    0.0077,
+    0.0072,
+    0.0052,
+    0.0044,
+    0.0283
+   ],
+   "gripper_closed_frac": 0.21063436665982344
+  },
+  {
+   "file": "teleop_20261122_220113.npz",
+   "duration_s": 158.58633339998778,
+   "engaged_s": 49.84027044366179,
+   "segments": 3,
+   "x_clamped_frac": 0.26577939100625125,
+   "at_limit_frac": {
+    "shoulder_pan": 0.0,
+    "shoulder_lift": 0.112,
+    "elbow_flex": 0.0,
+    "wrist_flex": 0.119,
+    "wrist_roll": 0.001,
+    "gripper": 0.0
+   },
+   "jitter_mm": [
+    5.7723576539724775,
+    2.9426719336659235,
+    1.785538504813424
+   ],
+   "track_p95_rad": [
+    0.0058,
+    0.009,
+    0.0058,
+    0.0107,
+    0.0437,
+    0.0342
+   ],
+   "gripper_closed_frac": 0.171607178866707,
+   "depth": {
+    "still_windows": 46,
+    "lateral_std_mm": 5.992954285338183,
+    "depth_std_mm": 25.291762253241043,
+    "depth_std_p90_mm": 49.8802343456535,
+    "depth_range_mm": 87.59719797299239,
+    "jump_median_mm": 8.084610837681804,
+    "jump_p95_mm": 68.45649941601994,
+    "jump_max_mm": 569.5687236584266,
+    "corr_pitch": -0.5649378329144273,
+    "corr_pinch": -0.4242280813281174
+   }
+  }
+ ],
+ "live": {
+  "file": "teleop_20261122_212704.npz",
+  "duration_s": 78.94934559997637,
+  "engaged_s": 50.18429628311169,
+  "segments": 1,
+  "x_clamped_frac": 0.7454321494559639,
+  "at_limit_frac": {
+   "shoulder_pan": 0.0,
+   "shoulder_lift": 0.539,
+   "elbow_flex": 0.0,
+   "wrist_flex": 0.633,
+   "wrist_roll": 0.0,
+   "gripper": 0.0
+  },
+  "jitter_mm": [
+   2.4529714757560517,
+   2.509627439032768,
+   1.9580561363517672
+  ],
+  "track_p95_rad": [
+   0.0092,
+   0.0077,
+   0.0072,
+   0.0052,
+   0.0044,
+   0.0283
+  ],
+  "gripper_closed_frac": 0.21063436665982344
+ },
+ "code": [
+  {
+   "file": "arm/__init__.py",
+   "lines": 19,
+   "code": 15
+  },
+  {
+   "file": "arm/base.py",
+   "lines": 85,
+   "code": 59
+  },
+  {
+   "file": "arm/real_arm.py",
+   "lines": 150,
+   "code": 117
+  },
+  {
+   "file": "arm/sim_arm.py",
+   "lines": 111,
+   "code": 90
+  },
+  {
+   "file": "config.py",
+   "lines": 119,
+   "code": 75
+  },
+  {
+   "file": "mapping/__init__.py",
+   "lines": 0,
+   "code": 0
+  },
+  {
+   "file": "mapping/features.py",
+   "lines": 121,
+   "code": 98
+  },
+  {
+   "file": "mapping/filters.py",
+   "lines": 50,
+   "code": 40
+  },
+  {
+   "file": "mapping/ik.py",
+   "lines": 142,
+   "code": 111
+  },
+  {
+   "file": "mapping/retarget.py",
+   "lines": 127,
+   "code": 97
+  },
+  {
+   "file": "scripts/00_selftest.py",
+   "lines": 154,
+   "code": 127
+  },
+  {
+   "file": "scripts/01_drive_twin.py",
+   "lines": 180,
+   "code": 156
+  },
+  {
+   "file": "scripts/02_test_tracker.py",
+   "lines": 97,
+   "code": 85
+  },
+  {
+   "file": "scripts/03_record_hand.py",
+   "lines": 100,
+   "code": 86
+  },
+  {
+   "file": "scripts/04_teleop.py",
+   "lines": 249,
+   "code": 217
+  },
+  {
+   "file": "scripts/05_calibrate_real.py",
+   "lines": 139,
+   "code": 117
+  },
+  {
+   "file": "vision/__init__.py",
+   "lines": 0,
+   "code": 0
+  },
+  {
+   "file": "vision/hand_tracker.py",
+   "lines": 130,
+   "code": 111
+  },
+  {
+   "file": "vision/replay.py",
+   "lines": 79,
+   "code": 68
+  },
+  {
+   "file": "vision/synthetic.py",
+   "lines": 51,
+   "code": 40
+  }
+ ],
+ "generated": "2026-11-22 22:22",
+ "versions": {
+  "python": "3.12.16",
+  "mujoco": "4.0.1",
+  "numpy": "2.5.5",
+  "matplotlib": "3.11.2",
+  "opencv": "5.1.0",
+  "mediapipe": "1.2.3"
+ }
+}

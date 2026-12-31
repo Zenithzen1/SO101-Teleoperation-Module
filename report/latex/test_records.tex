@@ -1,0 +1,36 @@
+\documentclass[11pt]{article}
+\input{notes-preamble.tex}
+\input{numbers.tex}
+\notesfooter{SO101 Teleoperation Module: test records, \today}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\lstdefinestyle{out}{language={},basicstyle=\ttfamily\fontsize{6.3}{7.4}\selectfont,frame=single,framerule=0.4pt,
+  rulecolor=\color{rule},backgroundcolor=\color{soft!40},xleftmargin=2pt,breaklines=true,columns=fixed}
+
+\begin{document}
+\sloppy
+\notestitle{Test records}
+{Every verification run behind the teleoperation report, output kept verbatim}
+{Run by \code{report/run_tests.py} on \testsRunAt; console output saved unedited except for MediaPipe log noise. Companion to \code{TELEOP_REPORT.pdf}.}
+
+\begin{keyidea}[Result]
+\testsPass{} of \testsTotal{} runs exited cleanly. Self-test \selfPass/\selfTotal{} checks, simulated servo bus \fakePass/\fakeTotal{} checks. T7 summarises the two live operator sessions from their logs.
+\end{keyidea}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXrrl@{}}
+\toprule
+ID & Test & Exit & Time & Result \\ \midrule
+\input{test_rows.tex}
+T7 & Live operator sessions: log analysis & -- & -- & see T7 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\input{test_sections.tex}
+
+\section{T7. Live operator sessions: log analysis}
+\textbf{Source:} logs recorded with \code{python scripts/04_teleop.py --log} (IK mode, twin only).\\
+\textbf{Checks:} how the pipeline behaves on real hands; see the live-sessions section of the main report.
+\lstinputlisting[style=out]{test_out/T7.txt}
+
+\end{document}

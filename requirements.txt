@@ -1,0 +1,10 @@
+# Tested with Python 3.12.16 and exactly these versions.
+mujoco==4.0.1
+mediapipe==1.2.3            # uses the Tasks API (HandLandmarker)
+opencv-python==5.1.0.95
+numpy==2.5.5
+matplotlib==3.11.2          # report figures only
+
+# Real arm only
+feetech-servo-sdk==1.0.0    # provides scservo_sdk
+pyserial==3.5

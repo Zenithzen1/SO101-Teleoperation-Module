@@ -1,0 +1,483 @@
+\documentclass[11pt]{article}
+\input{notes-preamble.tex}
+\input{numbers.tex}
+\notesfooter{SO101 Teleoperation Module, \today}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\pass}{\textcolor{accent3}{\textbf{pass}}}
+% file card: a code listing pulled from source, titled with its file
+\newtcolorbox{filecard}[1]{enhanced,breakable,colback=white,colframe=rule,boxrule=0.5pt,arc=1pt,
+  left=4pt,right=4pt,top=2pt,bottom=2pt,fonttitle=\ttfamily\small,coltitle=ink,colbacktitle=soft,title={#1}}
+\lstset{basicstyle=\ttfamily\footnotesize}
+
+\begin{document}
+\sloppy
+
+\notestitle{SO101 Teleoperation Module}
+{A MuJoCo digital twin, a hand-tracking pipeline, and what the tests and two live sessions showed}
+{Built and tested 22 Nov 2026 on the Windows laptop (CPU only). Code: \code{SO101-Teleoperation-Module} (\codeLines{} lines, \codeFiles{} modules). Every number here is filled in from fresh runs by \code{report/latex/fill_numbers.py}; raw test output is in the companion \code{TEST_RECORDS.pdf}. The real arm has \textbf{not} been connected yet.}
+
+\begin{keyidea}[The project in five lines]
+\textbf{1.} You move your hand in front of the webcam; the SO-101 twin in MuJoCo follows, and a pinch closes the gripper. \\
+\textbf{2.} The twin reaches every joint target (\phaseNpass/\phaseNtotal{} poses, worst error \phaseMaxErr{} mrad) and every IK target (worst \ikMaxErr{} mm). \\
+\textbf{3.} With a synthetic hand of known path the gripper follows to \pipeFinP{} mm (p95), down from \pipeBefP{} mm before an IK bug was fixed. \\
+\textbf{4.} Live, left/right and up/down work well; \textbf{forward/back does not yet}: webcam depth wanders \depthStd{} mm even with the hand still. Two fixes are in; a third session will tell. \\
+\textbf{5.} The real-arm code sits behind the same interface as the twin and passes a simulated-servo test, but has never driven the hardware.
+\end{keyidea}
+
+\setcounter{tocdepth}{1}
+{\small\tableofcontents}
+
+% =====================================================================
+\section{What was built}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\scriptsize, ph/.style={box,minimum width=2.15cm,minimum height=1.05cm,text width=2.0cm}]
+  \node[ph,fill=softgreen,draw=accent3] (p0) {\textbf{0 Setup}\\conda env, Py 3.12};
+  \node[ph,fill=softgreen,draw=accent3,right=0.25cm of p0] (p1) {\textbf{1 Drive twin}\\targets $\to$ reached?};
+  \node[ph,fill=softgreen,draw=accent3,right=0.25cm of p1] (p2) {\textbf{2 Track hand}\\MediaPipe + PnP};
+  \node[ph,fill=softgreen,draw=accent3,right=0.25cm of p2] (p3) {\textbf{3 Map}\\joint map, IK};
+  \node[ph,fill=softgreen,draw=accent3,right=0.25cm of p3] (p4) {\textbf{4--5 Integrate}\\100 Hz loop, live};
+  \node[ph,fill=softwarm,draw=accent2,right=0.25cm of p4] (p6) {\textbf{6 Real arm}\\written, untested};
+  \foreach \a/\b in {p0/p1,p1/p2,p2/p3,p3/p4,p4/p6} \draw[flow] (\a) -- (\b);
+\end{tikzpicture}
+\caption{The six phases. Green = built and verified; rust = built, waiting for hardware.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Goal & What it means & Status \\ \midrule
+G1 & Drive the twin from Python: set motor targets, check the arm reaches them & done, \S\ref{sec:p1} \\
+G2 & Control the twin from webcam hand tracking & done, \S\ref{sec:loop}; depth needs work, \S\ref{sec:live} \\
+G3 & Same interface for the real arm, plus calibration and a sim-vs-real path & written, \S\ref{sec:real} \\
+G4 & Everything testable without a camera or robot & done: synthetic hands, replays, fake servo bus \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{How it fits together}\label{sec:arch}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\small, node distance=0.55cm,
+  st/.style={box,minimum height=1.1cm,text width=2.35cm},
+  lane/.style={rectangle,draw=rule,dashed,inner sep=7pt,rounded corners=3pt}]
+  \node[st] (cam) {\textbf{Webcam}\\\scriptsize 640$\times$480, mirrored};
+  \node[st,hlbox,right=of cam] (trk) {\textbf{HandTracker}\\\scriptsize MediaPipe, 21 landmarks};
+  \node[st,hlbox,right=of trk] (fx) {\textbf{Features}\\\scriptsize PnP position, frame, pinch};
+  \node[st,box,draw=accent4,fill=softwarm,right=of fx] (rt) {\textbf{Retargeter}\\\scriptsize clutch, One-Euro, joint | IK};
+  \node[st,box,draw=accent2,fill=softwarm,below=1.25cm of rt] (rl) {\textbf{Rate limiter}\\\scriptsize synchronised};
+  \node[st,box,draw=accent3,fill=softgreen,left=of rl] (arm) {\textbf{Arm interface}\\\scriptsize set\_targets, get\_positions};
+  \node[box,draw=accent3,fill=softgreen,text width=2.6cm,below left=0.0cm and 0.9cm of arm.west,anchor=east,yshift=0.62cm] (sim) {\textbf{SimArm} \scriptsize MuJoCo, 500 Hz};
+  \node[box,draw=accent3,fill=softgreen,text width=2.6cm,below=0.15cm of sim] (real) {\textbf{RealArm} \scriptsize Feetech bus};
+  \node[box,draw=accent3,fill=softgreen,text width=2.6cm,below=0.15cm of real] (multi) {\textbf{MultiArm} \scriptsize real + twin};
+  \draw[flow] (cam) -- (trk);
+  \draw[flow] (trk) -- (fx);
+  \draw[flow] (fx) -- (rt);
+  \draw[flow] (rt) -- node[note,right]{$q_\text{goal}$} (rl);
+  \draw[flow] (rl) -- node[note,below=1pt]{$q_\text{cmd}$} (arm);
+  \foreach \t in {sim,real,multi} \draw[->,accent3,dashed] (arm.west) -- (\t.east);
+  \begin{scope}[on background layer]
+    \node[lane,fit=(cam)(trk)(fx)(rt),label={[note]above:perception thread, $\approx$30 Hz}] {};
+    \node[lane,fit=(rl)(arm)(sim)(multi),label={[note]below:control loop, 100 Hz}] {};
+  \end{scope}
+\end{tikzpicture}
+\caption{The pipeline. The camera thread always holds the newest hand estimate; the 100 Hz control loop takes it without waiting. Everything after the rate limiter talks to one \code{Arm} interface, so the twin, the real arm, or both at once are a command-line flag apart (\code{--arm sim|real|both}).}
+\end{figure}
+
+\begin{keyidea}[Two design choices that shape everything]
+\textbf{One Arm interface.} \code{set_targets}, \code{get_positions}, \code{update}: the twin and the real arm implement the same five methods, so sim-to-real is a swap, not a rewrite. \\
+\textbf{Clutch.} Pressing SPACE ``engages'': your hand pose \emph{now} is matched to the arm pose \emph{now}, and only motion after that moves the arm. No jump on engaging, and you can re-centre your hand any time, like lifting a mouse off the desk.
+\end{keyidea}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/threads.png}
+\caption{Schedule over 100 ms. Physics is locked to the wall clock: each 10 ms tick runs the five 2 ms steps that are due (catch-up capped at 50 ms).}
+\end{figure}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Component & Version and role \\ \midrule
+Python & \verPython{} in conda env \code{armteleop} (MediaPipe has no wheels for the system Python 3.14) \\
+MuJoCo & \verMujoco{}: physics, passive viewer, offscreen renders, Jacobians \\
+MediaPipe & \verMediapipe{}, Tasks API \code{HandLandmarker} (the old \code{mp.solutions} API is gone) \\
+OpenCV, NumPy & \verOpencv{}, \verNumpy{}: capture, \code{solvePnP}, all numerics \\
+Robot & SO-101, six Feetech STS3215 servos, 4096 ticks/rev; model \code{so101_new_calib.xml} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{The digital twin}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/renders.png}
+\caption{The twin, rendered offscreen from the real model. The orange sphere marks an IK target.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrl@{}}
+\toprule
+Joint & Range (deg) & Home (rad) & & Positive / negative direction \\ \midrule
+\code{shoulder_pan} & $-110 \ldots +110$ & 0.0 && negative swings the arm to $+y$ (left) \\
+\code{shoulder_lift} & $-100 \ldots +100$ & $-1.0$ && negative lifts up and back \\
+\code{elbow_flex} & $-97 \ldots +97$ & $+1.0$ && negative extends the forearm \\
+\code{wrist_flex} & $-95 \ldots +95$ & $+0.5$ && positive pitches the gripper down \\
+\code{wrist_roll} & $-157 \ldots +163$ & 0.0 && roll about the forearm \\
+\code{gripper} & $-10 \ldots +100$ & 0.0 && 0 closed, about 1.5 rad open \\
+\bottomrule
+\end{tabular}
+\end{center}
+Each joint has a MuJoCo position actuator ($k_p = 998$, $k_v = 2.73$, force limit $\pm 3.35$\,N\,m); physics runs at 2\,ms. Gravity needs at most 0.8\,N\,m at any tested pose, well inside the limit.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.92\linewidth]{../figures/workspace.png}
+\caption{Where the gripper can go (6,000 random poses, \wsFree\% collision-free). Teleop targets are clamped to the orange box; its floor at $z = 0.04$\,m keeps the jaws, which hang below the gripper point, off the ground.}
+\end{figure}
+
+% =====================================================================
+\section{Phase 1: does the twin reach its targets?}\label{sec:p1}
+
+\code{01_drive_twin.py} sends a target, waits 2\,s, and checks two things: every joint ends within 0.02\,rad, and it \emph{settles} (enters the band and stays) within 1\,s. The poses: home, each joint pushed to 80\% of each limit, and five whole-arm poses.
+
+\begin{trap}[The first run failed three poses, and the physics was right]
+\code{shoulder_lift} at $+80\%$ ended 1.72\,rad off. A contact query showed those poses put the arm \textbf{into the floor or into itself}; a real arm could not reach them either. The test now backs off toward home (80, 60, 40, 20\%) until the pose is collision-free.
+\end{trap}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/step_responses.png}
+\caption{Four large moves. The actuator runs at its force limit (straight slope), overshoots a little, and settles in 0.4--0.9\,s.}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/phase1_summary.png}
+\caption{All \phaseNtotal{} poses pass: worst final error \phaseMaxErr{} mrad against a 20 mrad tolerance, worst settle \phaseMaxSettle\,s.}
+\end{figure}
+
+% =====================================================================
+\section{From pixels to hand features}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/hand_features.png}
+\caption{Left: MediaPipe's 21 landmarks; red ones feed the features. Right: how well PnP recovers the 3D hand position on synthetic hands with exact known pose, as landmark noise grows.}
+\end{figure}
+
+MediaPipe gives two things per frame: where each landmark is in the image ($u_i$, pixels) and the 3D shape of the hand in metres ($W_i$, centred on the hand). Fitting one to the other gives the hand's position, depth included:
+
+\begin{formula}[Hand position from PnP]
+\[ \min_{R,\,t}\ \sum_i \bigl\| u_i - \pi\bigl(K (R W_i + t)\bigr) \bigr\|^2, \qquad f = \frac{w/2}{\tan(\text{HFOV}/2)} \approx 503\ \text{px} \]
+$t$ is the hand centre in the camera frame. Synthetic test at 0.5\,m, 1\,px noise: mean error \pnpMeanHalf\,mm (p95 \pnpPHalf\,mm), growing to \pnpMeanFar\,mm at 0.7\,m.
+\end{formula}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Feature & How \\ \midrule
+hand frame & finger = wrist$\to$middle knuckle (0$\to$9); across = pinky knuckle$\to$index knuckle (17$\to$5), made orthogonal; normal = across $\times$ finger \\
+pinch & $\|W_4 - W_8\| / \|W_9 - W_0\|$: thumb-to-index distance over palm length. About 0.08 touching, 1.06 open; gripper closes below 0.25, fully open above 0.90 \\
+pitch, roll & rotation since engaging, $\omega = \log(R R_\text{ref}^\top)$ in the camera frame: pitch $= \omega_x$, roll $= \omega \cdot \text{finger}_\text{ref}$ \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{trap}[A sign flip that would have hit left-handed users]
+The first version measured pitch about the hand's own across-palm axis. That axis points the opposite way for a left hand, so pitch would have reversed. Measuring the relative rotation in the camera frame fixes it; the self-test checks both hands.
+\end{trap}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\linewidth]{../figures/frames.png}
+\caption{Camera frame vs robot frame. With the default viewer the robot faces you, so the mapping mirrors you: hand right $\to$ screen right, up $\to$ up, toward the camera $\to$ gripper toward you.}
+\end{figure}
+
+% =====================================================================
+\section{Smoothing and safety}
+
+\begin{formula}[One-Euro filter (Casiez et al., 2012)]
+\[ f_c = f_{c,\min} + \beta\,\Bigl|\frac{dy}{dt}\Bigr|, \qquad \alpha = \frac{1}{1 + \frac{1}{2\pi f_c \Delta t}}, \qquad y_k = y_{k-1} + \alpha\,(x_k - y_{k-1}) \]
+Still hand: low cutoff, heavy smoothing. Fast hand: cutoff rises, little lag.
+\end{formula}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/one_euro.png}
+\caption{Same smoothness when still (One-Euro \oeJit\,mm vs fixed filter \emaJit\,mm, raw \oeRaw\,mm), but less than half the lag on a fast move (\oeLag{} vs \emaLag\,mm).}
+\end{figure}
+
+\begin{formula}[Synchronised rate limiter]
+\[ \Delta q = q_\text{goal} - q_\text{cmd}, \qquad s = \min\Bigl(1,\ \min_j \frac{v_{\max,j}\,\Delta t}{|\Delta q_j|}\Bigr), \qquad q_\text{cmd} \leftarrow q_\text{cmd} + s\,\Delta q \]
+All joints slow by the same factor, so the arm moves along a straight line in joint space.
+\end{formula}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/rate_limit.png}
+\caption{Clipping each joint on its own (the first version) bends the gripper path by up to \rlInd\,mm; scaling them together keeps it within \rlSync\,mm.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Safety layer & What it does \\ \midrule
+Clutch & arm only follows while engaged; disengaging holds the current command \\
+Hand lost & missing for more than 0.3\,s: auto-disengage, arm holds \\
+Workspace box & IK target clamped; the screen names the edge being hit and which way to move \\
+Joint limits & every arm stays 0.02\,rad inside the model limits \\
+Speed & synchronised rate limiter, 2--4\,rad/s per joint \\
+Real arm & goal set to the current position before torque on; torque limit \cfgTorque/1000 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{Turning hand motion into joint targets}
+
+Both mappings use the clutch. The gripper is the exception: it follows the pinch directly.
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{\qquad}l@{}}
+\toprule
+\multicolumn{3}{@{}l}{\textbf{v1 joint mapping}: one hand signal per joint} & \textbf{v2 IK mapping (default)} \\ \midrule
+hand right/left & $\to$ & \code{shoulder_pan} (5 rad/m) & gripper moves the way the hand moves \\
+hand up/down & $\to$ & \code{shoulder_lift} (4 rad/m) & up/down and left/right 1:1 \\
+toward/away & $\to$ & \code{elbow_flex} (4 rad/m) & forward/back $\times$\cfgPosScaleX{} (depth is noisy, \S\ref{sec:live}) \\
+pitch, roll & $\to$ & \code{wrist_flex}, \code{wrist_roll} & pitch $\to$ gripper pitch via IK; roll direct \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{formula}[IK with two priorities]
+Position first, pitch only with whatever freedom is left (the null space of the position task):
+\[ J_1^{+} = J_1^\top (J_1 J_1^\top + \lambda^2 I)^{-1}, \quad N = I - J_1^{+} J_1, \quad
+\Delta q = J_1^{+} e_1 + \alpha\, \frac{N (J_2 N)^\top}{J_2 N (J_2 N)^\top + \lambda^2}\,(e_2 - J_2 J_1^{+} e_1) \]
+$e_1$ = position error, $e_2$ = pitch error, $\lambda = 0.02$. A joint at a limit that would be pushed further is locked; $\alpha \le 1$ stops pitch from pushing any joint out of range. Warm-started solve: \ikMs\,ms.
+\end{formula}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/ik.png}
+\caption{Left: error per iteration from a cold start. For ``high'' the requested pitch is unreachable: the bump near iteration 19 is the wrist hitting its limit and being locked; position then converges exactly, pitch relaxed by \ikHighPitch\textdegree. Right: final error per target, all far below 5\,mm.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+Version & What went wrong & Fix \\ \midrule
+v0 & position and pitch weighted equally: missed ``high'' by 42 mm & strict priority \\
+v1 & clipping at joint limits broke position: 85 mm & lock joints at a limit \\
+v2 & lock decided from the combined step: 11 mm & lock from the position step; scale pitch by $\alpha$ \\
+v3 & cold start stuck about 15 mm away & position-only fallback \\
+v4 & in teleop: one-frame jumps between IK branches (\S\ref{sec:verify}) & fallback from the initial guess; pitch slew \cfgPitchRate\,rad/s \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\section{The teleoperation loop}\label{sec:loop}
+
+\begin{algorithm}[H]
+\caption{One 10 ms control tick (\code{04_teleop.py})}
+\begin{algorithmic}[1]
+\State $(obs, seq) \gets$ \Call{source.latest}{} \Comment{non-blocking, newest hand}
+\If{$seq$ is new \textbf{and} a hand is seen}
+  \State $f \gets$ \Call{features}{$obs$} \Comment{PnP, depth-spike gate, frame, pinch}
+  \If{SPACE was pressed} \Call{engage}{$f, q_\text{cmd}$} \ElsIf{engaged} $q_\text{goal} \gets$ \Call{retarget}{$f$} \EndIf
+\EndIf
+\If{engaged \textbf{and} hand unseen $> 0.3$ s} disengage; $q_\text{goal} \gets q_\text{cmd}$ \EndIf
+\State $q_\text{cmd} \gets$ \Call{rateLimit}{$q_\text{goal}, q_\text{cmd}$}; \Call{arm.set\_targets}{$q_\text{cmd}$}; \Call{arm.update}{}
+\State every 33 ms: draw overlay, read keys; log tick (with raw hand data)
+\end{algorithmic}
+\end{algorithm}
+
+Keys: \textbf{SPACE} engage/disengage, \textbf{pinch} grip, \textbf{h} home, \textbf{m} switch joint/IK, \textbf{q} quit. On screen: engaged border, fps, latency, pinch, hand displacement since engaging, and which workspace edge you are pressing against.
+
+% =====================================================================
+\section{Verification}\label{sec:verify}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Level & Test (ground truth) & Result \\ \midrule
+Component & features, depth gate, mapping directions (synthetic hands) & \selfPass/\selfTotal{} \pass \\
+Component & real-arm conversion and safety (simulated servo bus) & \fakePass/\fakeTotal{} \pass \\
+Subsystem & twin joint targets; IK targets executed in the twin & \phaseNtotal/\phaseNtotal, 5/5 \pass \\
+System & synthetic hand circle through the whole pipeline & p95 \pipeFinP\,mm \pass \\
+System & replay through \code{04_teleop.py}; live webcam smoke test & 100 Hz; $\approx$25 fps \pass \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/pipeline.png}
+\caption{A synthetic hand draws an 8\,cm circle. \textbf{Before:} at the top the wrist comes off its limit and the IK jumps to a different arm configuration in one frame, same gripper position, very different joints, and the gripper wanders up to \pipeBefMax\,mm on the way. \textbf{After} (pitch slew, synchronised limiter, fallback from the initial guess): steady at about 10\,mm.}
+\end{figure}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Error, p95 (mm) & Before & After & What it is \\ \midrule
+filter lag & \pipeBefLag & \pipeFinLag & deliberate smoothing (tunable) \\
+rate-limit gap & \pipeBefRl & \pipeFinRl & joint speed limits \\
+servo lag & \pipeBefServo & \pipeFinServo & actuator dynamics \\
+\textbf{total} & \textbf{\pipeBefP} & \textbf{\pipeFinP} & mean \pipeBefMean{} $\to$ \pipeFinMean \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% =====================================================================
+\section{Live sessions: what real hands showed}\label{sec:live}
+
+\begin{center}\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+ & Session 1 & Session 2 & \\ \midrule
+length / engaged & \liveOneDur\,s / \liveOneEng\,s & \liveTwoDur\,s / \liveTwoEng\,s & \\
+engage stretches & \liveOneSeg & \liveTwoSeg & \\
+gripper target jitter (mm rms) & \liveOneJit & \liveTwoJit & low: the filter works on real data \\
+twin tracking of commands, p95 (rad) & \liveOneTrack & \liveTwoTrack & excellent \\
+gripper closed by pinch & \liveOneGrip\% & \liveTwoGrip\% & works \\
+\textbf{forward target at the workspace edge} & \textbf{\liveOneClamp\%} & \textbf{\liveTwoClamp\%} & the problem \\
+\code{shoulder_lift} / \code{wrist_flex} at a limit & \liveOneLift\% / \liveOneWrist\% & \liveTwoLift\% / \liveTwoWrist\% & follows from it \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/live_session.png}
+\caption{Session 1. About 3\,s after engaging, the forward target dropped from 0.26\,m to the 0.08\,m floor of the box and mostly stayed there, folding the arm back onto its limits.}
+\end{figure}
+
+Session 1 could not say \emph{why}: the log had no raw hand data. Session 2 recorded it.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{../figures/depth_diagnosis.png}
+\caption{Session 2. \textbf{Left:} with x and y nearly flat, depth (blue) jumps between plateaus about 20\,cm apart. \textbf{Middle:} in \depthWin{} one-second windows where the hand was still sideways (median \depthLat\,mm), depth still moved \depthStd\,mm (p90 \depthStdP\,mm). \textbf{Right:} session 2 spent much less time pinned at the edge.}
+\end{figure}
+
+\begin{keyidea}[Diagnosis: depth follows hand pose, not just distance]
+With the hand still, depth is about \depthRatio$\times$ noisier than left/right and up/down, sweeps \depthRange\,mm within a second, and jumps up to \depthJumpMax\,mm between consecutive frames (p95 \depthJumpP\,mm). It moves with wrist pitch (correlation \depthCorrPitch) and pinch (\depthCorrPinch). A single webcam infers depth from the apparent hand shape, and MediaPipe's 3D hand shape shifts when the hand tilts or curls, so PnP reads that as moving closer or farther.
+\end{keyidea}
+
+\textbf{Changes made after session 2}, all now in the code and covered by the self-test:
+\begin{enumerate}
+\item \textbf{Spike gate}: a frame-to-frame depth jump over \cfgDepthJump\,cm is ignored unless it lasts \cfgDepthRej{} frames.
+\item \textbf{Calmer depth}: forward/back scaled $\times$\cfgPosScaleX{} and smoothed harder (cutoff \cfgDepthCut\,Hz).
+\item \textbf{Replayable sessions}: every \code{--log} run now also saves raw landmarks, so depth estimators can be compared offline on real hands.
+\end{enumerate}
+A third session (started, but never engaged) has not tested these yet.
+
+% =====================================================================
+\section{The real arm}\label{sec:real}
+
+\begin{trap}[Not run on hardware]
+Everything below is written and passes the simulated-servo test (\fakePass/\fakeTotal), but the arm has never been connected.
+\end{trap}
+
+\begin{formula}[Servo ticks $\leftrightarrow$ twin radians]
+\[ q = \text{sign} \cdot \text{wrap}(\text{ticks} - \text{zero}) \cdot \frac{2\pi}{4096}, \qquad \text{wrap}(d) = \bigl((d + 2048) \bmod 4096\bigr) - 2048 \]
+\code{zero} and \code{sign} come from calibration. The wrap handles a zero near the encoder seam without writing servo memory.
+\end{formula}
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+STS3215 register & Address & Use \\ \midrule
+Torque\_Enable & 40 & switched on only after the goal equals the current position \\
+Goal\_Position & 42 & sync-write to all six servos every tick \\
+Torque\_Limit & 48 & \cfgTorque/1000 at connect, for first tests \\
+Present\_Position & 56 & sync-read for \code{get_positions} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Calibration} (\code{05_calibrate_real.py}): torque off; match the real arm to the twin's $q = 0$ pose and record zero ticks; sweep every joint to record its range; then a \textbf{live mirror} where the twin follows the real arm, so any joint moving the wrong way is fixed with \code{--flip}. After that, \code{04_teleop.py --arm both --log} drives both and logs them side by side.
+
+% =====================================================================
+\section{What this report does not show}
+
+\begin{itemize}
+\item \textbf{Forward/back control on real hands is unresolved.} The fixes in \S\ref{sec:live} are untested live; the root cause (pose-dependent depth) is not removed, only damped.
+\item \textbf{Latency is processing time only} (capture to command, 6--14\,ms). Camera exposure and USB transfer, typically 30--60\,ms, are not measured.
+\item \textbf{The tracking accuracy figures are synthetic.} The \pipeFinP\,mm end-to-end number uses a synthetic hand with perfect geometry; real landmarks are much noisier in depth (\S\ref{sec:live}).
+\item \textbf{One operator, two short sessions.} Gains, signs and pinch thresholds are not tuned across users or lighting.
+\item \textbf{No real-arm data.} The actuator gains in the model approximate the servo's controller; sim-to-real error is unknown.
+\item \textbf{No collision avoidance} beyond the workspace box and joint limits; 5 arm DoF cannot follow full hand orientation.
+\end{itemize}
+
+% =====================================================================
+\section{Decision log and next steps}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lXX@{}}
+\toprule
+Problem & Cause & Decision \\ \midrule
+MediaPipe would not install & system Python 3.14 has no wheels & own env \code{armteleop}, Python 3.12; \code{so101} env untouched \\
+\code{mp.solutions} missing & MediaPipe 1.2.3 is Tasks-only & \code{HandLandmarker}, model passed as bytes \\
+3 of 18 test poses failed & poses collide & collision query, automatic back-off \\
+IK misses (42, 85, 11 mm) & limits and equal weighting & priority IK, limit locking, fallback \\
+pitch would flip for left hands & hand-dependent axis & rotation measured in camera frame \\
+gripper wandered 152 mm & IK branch jump, per-joint clipping & pitch slew, synchronised limiter \\
+forward axis pinned live & pose-dependent webcam depth & spike gate, $\times$\cfgPosScaleX{} scale, raw-landmark logging \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{enumerate}
+\item A third live session, engaged, with the new logging; replay it offline to compare depth estimators (palm-only PnP, palm-size depth).
+\item Tune pinch thresholds and gains on real hands with \code{02_test_tracker.py}.
+\item Calibrate the real arm, check it with the live mirror, then run \code{--arm both --log}: the first sim-to-real numbers.
+\item If webcam depth stays poor: a RealSense D405/D435 (mounts exist in the SO-ARM100 repo).
+\end{enumerate}
+
+% =====================================================================
+\section{Summary}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Xll@{}}
+\toprule
+Check & Requirement & Result \\ \midrule
+Twin reaches joint targets & $\le$ 0.02 rad, settle $\le$ 1 s & \phaseMaxErr{} mrad, \phaseMaxSettle\,s \pass \\
+IK reaches Cartesian targets & $\le$ 5 mm & \ikMaxErr\,mm \pass \\
+End-to-end tracking, synthetic hand & p95 $\le$ 25 mm & \pipeFinP\,mm \pass \\
+Self-test / fake servo bus & all pass & \selfPass/\selfTotal, \fakePass/\fakeTotal{} \pass \\
+All verification runs (\testsRunAt) & exit 0 & \testsPass/\testsTotal{} \pass \\
+Live left/right, up/down, pinch & usable & yes (jitter $\approx$\liveTwoJit\,mm) \\
+Live forward/back & usable & \textcolor{accent2}{\textbf{not yet}} (edge \liveTwoClamp\% of the time) \\
+Real arm & runs & \textcolor{accent2}{\textbf{untested}} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% =====================================================================
+\appendix
+\section{File cards}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+File & Job \\ \midrule
+\code{config.py} & every tunable: gains, signs, filters, workspace, speeds, ports \\
+\code{arm/base.py}, \code{arm/sim_arm.py}, \code{arm/real_arm.py} & Arm interface + MultiArm; MuJoCo twin; Feetech driver \\
+\code{vision/hand_tracker.py}, \code{replay.py}, \code{synthetic.py} & camera + MediaPipe thread; log replay; ground-truth hands \\
+\code{mapping/features.py}, \code{filters.py} & PnP, depth gate, hand frame, pinch; One-Euro, rate limiter \\
+\code{mapping/ik.py}, \code{retarget.py} & priority IK; clutch, joint and IK retargeters \\
+\code{scripts/00}--\code{05} & self-test, phase 1, tracker view, recorder, teleop, real-arm calibration \\
+\code{report/} & \code{make_figures.py}, \code{run_tests.py}, \code{latex/} (this report) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{filecard}{mapping/filters.py: synchronised rate limiter}\cardRateLimit\end{filecard}
+\begin{filecard}{mapping/features.py: depth-spike gate (added after session 2)}\cardGateDepth\end{filecard}
+\begin{filecard}{arm/sim\_arm.py: physics locked to the wall clock}\cardSimUpdate\end{filecard}
+\begin{filecard}{mapping/ik.py: the IK iteration}\cardIkSolve\end{filecard}
+
+\section{How to run}
+\begin{lstlisting}[language={},basicstyle=\ttfamily\footnotesize]
+conda activate armteleop
+cd SO101-Teleoperation-Module                     # repository root
+python scripts/00_selftest.py                     # 15 checks, no camera
+python scripts/01_drive_twin.py --cartesian       # phase 1 (--headless, --interactive)
+python scripts/02_test_tracker.py                 # live landmarks and features
+python scripts/04_teleop.py --log                 # webcam -> twin   (--mode joint)
+python scripts/04_teleop.py --replay logs/hand_<stamp>.npz --auto-engage   # replay a session
+python scripts/05_calibrate_real.py --port COM3   # real arm calibration + mirror
+python report/make_figures.py; python report/run_tests.py
+python report/latex/fill_numbers.py; python report/latex/build.py --sync   # PDFs + OneDrive copy
+\end{lstlisting}
+
+\end{document}

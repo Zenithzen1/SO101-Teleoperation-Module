@@ -1,0 +1,6 @@
+* text=auto
+*.stl binary
+*.task binary
+*.npz binary
+*.png binary
+*.pdf binary

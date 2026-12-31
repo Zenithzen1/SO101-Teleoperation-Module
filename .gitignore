@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Recorded sessions (large, machine-specific). The synthetic log is used by the tests.
+logs/*
+!logs/synthetic_demo.npz
+
+# Per-arm calibration, written by scripts/05_calibrate_real.py
+real_arm_calibration.json
+
+# LaTeX build output (sources and figures are tracked; PDFs are rebuilt by report/latex/build.py)
+report/latex/*.pdf
+report/latex/*.aux
+report/latex/*.log
+report/latex/*.out
+report/latex/*.toc
+report/latex/*.fls
+report/latex/*.fdb_latexmk
+report/latex/*.synctex.gz
+report/latex/test_out/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
